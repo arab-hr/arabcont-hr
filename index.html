@@ -2030,9 +2030,33 @@ function sortByLatestIssue(arr) {
   });
 }
 
+const REF_PDF_TITLES_BY_ID = {"1bUzk01VYBFoAxCHVquXFJRxD016dbLdO": "لائحة الشركة.pdf", "1i-H7w3mBUqcL72vwruC_xgMvKEtHqJeS": "التعليمات الخاصة بالاشتراك فى صندوق الاسكان (10 %) + النماذج.pdf", "1RKtswweq1-LEvNNudbdXzVINxZyhM1DI": "قرار تشكيل لجنة شئون العاملين رقم 308 لسنة 2023", "1WL1PrgO12FyT4h7CtPpnUra2FMgmhg_6": "دليل اليومية المؤقتة.pdf", "14qt_4tUXV_5qTPxcRbx5YYlT01d_XvLv": "النظام المعتمد لصرف المأموريات.pdf", "1GxtMHBvxTLFcsW76HzUuKISOJZemB92B": "تعليمات تنظيمية خاصة بالاعاشة.pdf", "1vYQKPiBsK1Ep2FiCSkjCB-AFZpMO-Esp": "بعض ضوابط الاجازات المرضية.pdf", "1IRKqYgukRIcFklfJZ11Tz283t3FRzsPO": "لائحة الجزاءات.pdf", "1Xxm6xt2mW5VkT6NiJSVjqh3z0IpROqBp": "قانون التأمينات رقم 148 لسنة 2019", "1eO6SPMEziiehUJYLKRedHKgBsbFJ3wqL": "تعليمات تنظيمية ادارية منحة الوفاة ودرجة القرابة رقم 19 لسنة 2008", "10HS63wdXH5ijfpZxDR_-UQleX_aGikwf": "لائحة استراحات الشركة.pdf", "12LZlmLQWEermzRbn59WuwG1DRNDjYvjK": "تعليمات تحمل مصروفات الدفن للمتوفى من العاملين.pdf", "1eLQmRYUedMPXrJTKQ28pt88vi0phRY44": "تعليمات المواصلات 03-01-2026.pdf", "11Wi9eaFKh5p0ckmRrQQ6xzgNpHqPR6yB": "تعليمات المبالغ المنصرفة فى حالة وفاة العامل بالخدمة.pdf", "18ghtIjOB3QIIJcMqkAwiCffyI0hf_Ej3": "تعليمات الترقيات 2024.pdf", "1v6DfHPbYAjrnw6Hf1vVCOeGEXHOZYShC": "تعليمات تقرير حافز التفوق.pdf", "14urmv-ZLbdSyXUjbQQVGFIh1fL6dQnAD": "الدليل التنظيمي 2019.pdf", "1c3ntha2mwYjxVizr5BPerK3PG-5080LY": "تعليمات صرف بدل اللغة.pdf", "1dw__JmEsPiKCJAzfiIXwirWNt7_BiLTc": "دليل الاجور.pdf", "1ZABLDfDo8hMZUohMUWaKM_zz8TPDq8pG": "دليل التوظف وخدمات العاملين.pdf", "1tDPDhiLob7ysV2BHbsR-4pi0FfgQ37EE": "تعليمات خاصة بشأن اعادة الالحاق.pdf", "15viKBCbtNLE5M3cMsWjBCiYfE2UZqLmW": "التأكد من صحة المؤهلات الدراسية.pdf", "1unQNFuOwIP7CQSBM1d6HjIngtwKc8zV-": "النظارات الطبيه وتركيبات الاسنان.pdf", "1Psla6AJ3qUH297ymx9PggHExEF45oqmH": "دليل الخدمة الاجتماعية.pdf", "1_kP9nc_tt_jL_cnwGQ6IX_3i844aRIWu": "الحدود القصوى فى مساهمة العلاج لاصحاب المعاشات.pdf", "1I5om9Lq4pykCeTs8sQaaFykGGyJO16Ye": "تعليمات تنظيمية ادارية المساهمة في علاج اسر العاملين رقم 1 لسنة 2026", "1lJyD1bGmOnPUOQvb1xaO1PY7ihhGYVSa": "منح المواليد والوفاه والسلفيات.pdf", "1iEbpX3p4nGOqulD8tPWL437bS4kwEkQi": "دليل الخدمة الادارية.pdf", "1vP17lPgJ7MyZBOJRnsBuQN_GQQjnq6x0": "التعليمات الخاصة بركوب مرافقين سيارات المملوكة وامر التشغيل رقم 6 لسنة 2010", "1udGIYUx8_SOwtonEWl6jSNLiu7FFhQzm": "تعليمات صرف المقابل النقدى لـ 10 جنيه.pdf", "1UEc3nVqTMhxctA61stmUFIGsEs1wnx4S": "استفسارات الضرايب.pdf", "1hMXOyud6EkAD8dO05up2sd8GiaKI60fZ": "تعليمات صرف مرتبات عقود الاتعاب.pdf", "1hWWLxvefbfISegK6kR9xnGhMSt5iUB2O": "قانون 200 لسنة 2020 صندوق دعم ذوي الاعاقة.pdf", "12wX_pIwDUZemmYoAHVy5lmBfYFYGwN_w": "تعليمات تنظيم الاجازات والازون وتجميع ساعات التأخير.pdf", "1roi_cQuwk-Lgd8f8LWJUcpeZi9Pbc8sA": "دليل السجلات والذمة المالية.pdf", "1RF56BjaXy71_zqJs4PrpqeEQ4i78SJXW": "تعليمات تعديل صفة التعاقد.pdf", "19xu5aSyE8wbhYCAHNJ0F2_j1ec1OIFI-": "تعليمات صرف حمل السلاح.pdf", "1UWUCxk1kO00yMjX7z4e8-NhlmbcLY5GG": "تعليمات تنظيمية عامة اجور الخارج رقم 15 لسنة 2005", "1c1tWNJTDF-oFKn8EaSLBHfJkx5Hi91Sb": "اللائحة التنفيذية لقانون 73 لسنة 2021.pdf", "1rzb0GvM2kCNxv9TOCQaEIbylJaqj_ELB": "تعليمات تنظمية ادارية السيارات المؤجرة رقم 1 لسنة 2017", "1N7jnnWaXBR3z4rPNTltlMhEW-pqevNp7": "تعليمات تنظيمية عامة السيارات المملوكة رقم 10 لسنة 2023", "1f9QdngTyofXl6sXLwleWXbzswToU-x8U": "أقسام الموارد البشرية سؤال وجواب 10-2026.pdf", "1vmIxi8CvVUilU2X2AzOcKFXwcCdhOIKk": "تعليمات تنظيمية عامة رقم 6-2025.pdf", "1NhFeCNo9jJHZJoGKRrkN4FrapTbjUxR0": "تعليمات تنظيمية عامة رقم 3-2025.pdf", "1PScP-oJAMRE18X2OsT0MIqNSSwwgMvGD": "القوانين الصادرة - 9-2024.pdf"};
+function extractDriveFileIdFromUrl(u) {
+  const m = String(u || '').match(/\/d\/([a-zA-Z0-9_-]+)/);
+  return m ? m[1] : '';
+}
 function resolveQuestionReferenceDoc(q) {
   if (!q) return null;
+  const directMediaUrl = String(q.refMediaUrl || '').trim();
+  const directFid = extractDriveFileIdFromUrl(directMediaUrl);
   let doc = q.refDocId ? state.archiveDocs.find(d => d.id === q.refDocId) : null;
+  if (!doc && directMediaUrl) {
+    doc = state.archiveDocs.find(d => {
+      const u = String(d.mediaUrl || d.fileUrl || '').trim();
+      return u === directMediaUrl || (directFid && extractDriveFileIdFromUrl(u) === directFid);
+    }) || null;
+  }
+  if (!doc && directMediaUrl) {
+    const exactTitle = (directFid && REF_PDF_TITLES_BY_ID[directFid]) || 'المصدر الرسمي للائحة / التعليمات';
+    return {
+      doc: null, proc: null,
+      title: exactTitle,
+      sub: 'المصدر الرسمي المعتمد',
+      type: 'PDF',
+      summary: q.regText || q.exp || '',
+      mediaUrl: directMediaUrl
+    };
+  }
   let proc = q.refProcId ? state.procedures.find(p => p.id === q.refProcId) : null;
 
   if (!doc && !proc) {
@@ -2248,12 +2272,15 @@ function buildFullTopicSource(q, refInfo) {
   const qKws = extractArabicKeywords(`${q.q} ${q.exp}`);
   const cite = extractArticleCitation(`${q.exp} ${q.q}`);
 
-  // 1. Gather all matching documents & procedures across the entire library
+  // 1. Gather strictly matching documents & procedures (excluding generic HR stopwords)
+  const genericStop = new Set(['الشركه','العاملين','المقاولون','العرب','لائحه','اللائحه','نظام','قرار','وزاري','لسنه','الماده','المواد','تعليمات','تنظيميه','قانون','العمل','اداريه','عامه']);
+  const strictKws = qKws.filter(k => k.length >= 4 && !genericStop.has(k));
   const matchedDocs = sortByLatestIssue(state.archiveDocs.filter(d => {
     if (refInfo && refInfo.doc && d.id === refInfo.doc.id) return true;
+    if (strictKws.length < 2) return false;
     const h = normalizeArabic(`${d.title} ${d.sub} ${d.summary || ''}`);
-    return qKws.filter(k => h.includes(k)).length >= 2;
-  })).slice(0, 4);
+    return strictKws.filter(k => h.includes(k)).length >= 2;
+  })).slice(0, 3);
 
   const matchedProcs = sortByLatestIssue(state.procedures.filter(p => {
     if (refInfo && refInfo.proc && p.id === refInfo.proc.id) return true;
@@ -2285,8 +2312,8 @@ function buildFullTopicSource(q, refInfo) {
     `📚 الموضوع الكامل في: ${secName}`,
     cite ? `📌 السند / المرجع الرئيسي: ${cite}` : '',
     `━━━━━━━━━━━━━━━━━━`,
-    refInfo && refInfo.doc ? `📄 ${refInfo.doc.title}
-${refInfo.doc.summary || ''}` : ''
+    (q.regText ? `📜 النص المعتمد من اللائحة والتعليمات:\n${q.regText}` : ''),
+    (refInfo && refInfo.doc ? `📄 ${refInfo.doc.title}\n${refInfo.doc.summary || ''}` : (refInfo && refInfo.title ? `📄 المصدر الرسمي المعتمد: ${refInfo.title}` : ''))
   ].filter(Boolean);
 
   if (matchedProcs.length > 0) {
@@ -2707,14 +2734,17 @@ function renderSearchTab(container) {
                   </div>
                   <div class="text-xs sm:text-sm font-extrabold text-[var(--text-main)] leading-snug">${escapeHtml(d.title)}</div>
                 </div>
-                <div class="grid grid-cols-2 gap-2">
+                ${(!d.hideRegText || !d.hideSource) ? `
+                <div class="grid ${(!d.hideRegText && !d.hideSource) ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
+                  ${!d.hideRegText ? `
                   <button data-doc-text="${d.id}" type="button" class="py-2 px-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/45 text-emerald-400 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
                     <span>📜</span><span>النص من اللائحة</span>
-                  </button>
+                  </button>` : ''}
+                  ${!d.hideSource ? `
                   <button data-doc-source="${d.id}" type="button" class="py-2 px-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-400 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
                     <span>🖼️</span><span>المصدر (PDF/صورة)</span>
-                  </button>
-                </div>
+                  </button>` : ''}
+                </div>` : ''}
               </div>
             `).join('')}
           </div>
@@ -3570,9 +3600,10 @@ function renderActiveQuiz(container) {
       </button>
     </div>
 
-    ${refInfo ? `
+    ${(refInfo && (!(q.hideRegText || (state.settings && state.settings.hideAllQuizRegText)) || !(q.hideSource || (state.settings && state.settings.hideAllQuizSource)))) ? `
       <!-- Twin Reference Cards Below Prev / Next: (1) المصدر من اللائحة والتعليمات on top, (2) المرجعية والمصدر below -->
       <div class="space-y-2.5">
+        ${!(q.hideRegText || (state.settings && state.settings.hideAllQuizRegText)) ? `
         <!-- Card 1 (Top): المصدر من اللائحة والتعليمات (النص المقروء) -->
         <div class="glass-card p-3.5 flex items-center justify-between gap-2.5 border border-emerald-500/45 shadow-md" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, var(--card-bg) 65%);">
           <div class="flex items-center gap-2.5 min-w-0">
@@ -3587,8 +3618,9 @@ function renderActiveQuiz(container) {
             فتح النص ❮
           </button>
         </div>
-
-        <!-- Card 2 (Bottom): المرجعية والمصدر (PDF / صورة المستند الأصلي) -->
+        ` : ''}
+${!(q.hideSource || (state.settings && state.settings.hideAllQuizSource)) ? `
+<!-- Card 2 (Bottom): المرجعية والمصدر (PDF / صورة المستند الأصلي) -->
         <div class="gold-card p-3.5 flex items-center justify-between gap-2.5 shadow-md">
           <div class="flex items-center gap-2.5 min-w-0">
             <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/45 flex items-center justify-center text-xl shrink-0 shadow-inner">📄</div>
@@ -3602,6 +3634,7 @@ function renderActiveQuiz(container) {
             فتح المرجع ❮
           </button>
         </div>
+` : ''}
       </div>
     ` : ''}
   `;
@@ -4213,21 +4246,39 @@ function buildSyncPayload() {
 function applySyncPayload(payload) {
   if (!payload || typeof payload !== 'object') return false;
   if (Array.isArray(payload.questions) && payload.questions.length > 0) {
-    state.questions = payload.questions;
+    const prevQFlags = new Map((state.questions || []).map(x => [x.id, { hideRegText: !!x.hideRegText, hideSource: !!x.hideSource, hidden: !!x.hidden }]));
+    state.questions = payload.questions.map(q => {
+      const f = prevQFlags.get(q.id);
+      return f ? Object.assign({}, q, {
+        hideRegText: q.hideRegText !== undefined ? q.hideRegText : f.hideRegText,
+        hideSource: q.hideSource !== undefined ? q.hideSource : f.hideSource,
+        hidden: q.hidden !== undefined ? q.hidden : f.hidden
+      }) : q;
+    });
   }
   if (Array.isArray(payload.procedures)) {
     state.procedures = payload.procedures;
   }
   if (Array.isArray(payload.archiveDocs)) {
-    state.archiveDocs = normalizeArchiveDocs(payload.archiveDocs);
+    const prevDFlags = new Map((state.archiveDocs || []).map(x => [x.id, { hideRegText: !!x.hideRegText, hideSource: !!x.hideSource }]));
+    state.archiveDocs = normalizeArchiveDocs(payload.archiveDocs).map(d => {
+      const f = prevDFlags.get(d.id);
+      return f ? Object.assign({}, d, {
+        hideRegText: d.hideRegText !== undefined ? d.hideRegText : f.hideRegText,
+        hideSource: d.hideSource !== undefined ? d.hideSource : f.hideSource
+      }) : d;
+    });
   }
   if (Array.isArray(payload.librarySections) && payload.librarySections.length > 0) {
-    state.librarySections = payload.librarySections;
+    const prevIcons = new Map((state.librarySections || []).map(x => [x.id, x.customIcon]));
+    state.librarySections = payload.librarySections.map(s => (!s.customIcon && prevIcons.get(s.id)) ? Object.assign({}, s, { customIcon: prevIcons.get(s.id) }) : s);
   }
   if (Array.isArray(payload.quizSections) && payload.quizSections.length > 0) {
     state.quizSections = payload.quizSections;
   }
   if (payload.settings && typeof payload.settings === 'object') {
+    if (typeof payload.settings.hideAllQuizRegText === 'boolean') state.settings.hideAllQuizRegText = payload.settings.hideAllQuizRegText;
+    if (typeof payload.settings.hideAllQuizSource === 'boolean') state.settings.hideAllQuizSource = payload.settings.hideAllQuizSource;
     const keepAuthHash = state.settings.adminAuthHash;
     const keepAuthSalt = state.settings.adminAuthSalt;
     const keepServerToken = state.settings.serverToken;
@@ -4299,6 +4350,9 @@ function computeCloudPayloadStamp(data) {
   const pLen = Array.isArray(p.procedures) ? p.procedures.length : 0;
   const lastQ = qLen ? (p.questions[qLen - 1].id || '') : '';
   const upd = String((data && data.updatedAt) || '').slice(0, 19);
+  const hAllT = (p.settings && p.settings.hideAllQuizRegText) ? 1 : 0;
+  const hAllS = (p.settings && p.settings.hideAllQuizSource) ? 1 : 0;
+  const hCnt = Array.isArray(p.questions) ? p.questions.reduce((acc, x) => acc + (x.hideRegText ? 1 : 0) + (x.hideSource ? 2 : 0), 0) : 0;
   return `${qLen}:${dLen}:${pLen}:${lastQ}:${upd}`;
 }
 
@@ -4518,7 +4572,7 @@ function renderUpdateTab(container) {
       <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-2xl">🔄</div>
       <h2 class="text-base font-extrabold text-[var(--text-main)]">تحديث قاعدة بيانات الموسوعة</h2>
       <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
-        الإصدار الثاني • ${escapeHtml(state.settings.version)}
+        الإصدار 2.32 • ديسمبر 2026
       </div>
       <p class="text-xs text-[var(--text-muted)] leading-relaxed">
         يتم سحب أحدث اللوائح والتعليمات التنظيمية والأسئلة مباشرةً من الخادم الرسمي للموسوعة.
@@ -4793,7 +4847,12 @@ function renderAdminPanel() {
                     <div class="text-[10px] text-[var(--text-dim)] truncate">${isQuizCard ? 'اختصار الاختبار ⚡' : (isPortal ? 'تطبيق / بوابة خارجية 🌐' : `${secDocs.length} مستند`)} • ${escapeHtml(s.subtitle)}</div>
                   </div>
                 </div>
-                <div class="flex items-center gap-1 shrink-0">
+                <div class="flex items-center gap-1 shrink-0 flex-wrap justify-end">
+                  <label class="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/35 text-[10px] font-extrabold cursor-pointer" title="تغيير شكل الأيقونة بصورة من الجهاز">
+                    🖼️ الأيقونة
+                    <input data-es-iconfile="${s.id}" type="file" accept="image/*" class="hidden" />
+                  </label>
+                  ${s.customIcon ? `<button data-reset-secicon="${s.id}" type="button" class="px-1.5 py-1 rounded-lg bg-white/10 text-amber-300 text-[10px] font-bold cursor-pointer" title="استعادة الأيقونة الافتراضية">↩️</button>` : ''}
                   <button data-edit-sec="${s.id}" type="button" class="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-400 text-[10px] font-extrabold cursor-pointer">${isEditing ? 'إغلاق' : 'تعديل'}</button>
                   <button data-toggle-sec="${s.id}" type="button" class="px-2 py-1 rounded-lg bg-white/10 text-[10px] font-bold cursor-pointer">${s.hidden ? 'إظهار' : 'إخفاء'}</button>
                   <button data-del-sec="${s.id}" type="button" class="px-2 py-1 rounded-lg bg-rose-600/80 text-white text-[10px] font-bold cursor-pointer">حذف</button>
@@ -4863,6 +4922,8 @@ function renderAdminPanel() {
                           </div>
                           <div class="flex items-center gap-1 shrink-0">
                             <button data-toggle-docold="${d.id}" type="button" class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold cursor-pointer ${dm.isOld ? 'bg-slate-600 text-white' : 'bg-emerald-500/20 text-emerald-300'}">${dm.isOld ? 'أرشيف قديم' : 'ساري ✓'}</button>
+                            <button data-toggle-doc-hidetext="${d.id}" type="button" class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold cursor-pointer ${d.hideRegText ? 'bg-rose-600/80 text-white' : 'bg-emerald-500/20 text-emerald-300'}" title="إخفاء أو إظهار زر النص من اللائحة">${d.hideRegText ? '📜 النص: مخفي' : '📜 النص ✓'}</button>
+                            <button data-toggle-doc-hidesrc="${d.id}" type="button" class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold cursor-pointer ${d.hideSource ? 'bg-rose-600/80 text-white' : 'bg-amber-500/20 text-amber-300'}" title="إخفاء أو إظهار زر المصدر (PDF/صورة)">${d.hideSource ? '🖼️ المصدر: مخفي' : '🖼️ المصدر ✓'}</button>
                             <button data-toggle-docreg="${d.id}" type="button" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-extrabold cursor-pointer">${isEditingDocReg ? 'إغلاق' : '📜 النص والتاريخ'}</button>
                             <button data-del-secdoc="${d.id}" type="button" class="text-[10px] font-bold text-rose-400 cursor-pointer">حذف</button>
                           </div>
@@ -4927,6 +4988,16 @@ function renderAdminPanel() {
         const id = btn.dataset.editSec;
         ui.editingSecId = ui.editingSecId === id ? null : id;
         renderAdminPanel();
+      });
+    });
+    body.querySelectorAll('[data-reset-secicon]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.resetSecicon;
+        const target = state.librarySections.find(x => x.id === id);
+        if (!target) return;
+        delete target.customIcon;
+        saveState(); renderCurrentView(); renderAdminPanel();
+        showToast('تمت استعادة الأيقونة الافتراضية للقسم ✓');
       });
     });
 
@@ -5043,6 +5114,26 @@ function renderAdminPanel() {
         target.isOldVersion = !target.isOldVersion;
         saveState(); renderAdminPanel();
         showToast(target.isOldVersion ? 'تم نقل المستند كـ «أرشيف قديم» (الأولوية للأحدث)' : 'تم تفعيل المستند كـ «ساري» ✓');
+      });
+    });
+    body.querySelectorAll('[data-toggle-doc-hidetext]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.toggleDocHidetext;
+        const target = state.archiveDocs.find(x => x.id === id);
+        if (!target) return;
+        target.hideRegText = !target.hideRegText;
+        saveState(); renderCurrentView(); renderAdminPanel();
+        showToast(target.hideRegText ? 'تم إخفاء زر «النص من اللائحة» لهذا المستند' : 'تم إظهار زر «النص من اللائحة» ✓');
+      });
+    });
+    body.querySelectorAll('[data-toggle-doc-hidesrc]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.toggleDocHidesrc;
+        const target = state.archiveDocs.find(x => x.id === id);
+        if (!target) return;
+        target.hideSource = !target.hideSource;
+        saveState(); renderCurrentView(); renderAdminPanel();
+        showToast(target.hideSource ? 'تم إخفاء زر «المصدر (PDF/صورة)» لهذا المستند' : 'تم إظهار زر «المصدر (PDF/صورة)» ✓');
       });
     });
 
@@ -5257,6 +5348,8 @@ function renderAdminPanel() {
               <div class="flex items-center justify-between gap-2">
                 <div class="text-[11px] font-bold text-[var(--text-main)] truncate ${q.hidden ? 'opacity-60' : ''}">#${q.id} • ${escapeHtml(q.q)} ${q.hidden ? '<span class="text-amber-400">(مخفي)</span>' : ''}</div>
                 <div class="flex items-center gap-1 shrink-0">
+                  <button data-toggle-q-hidetext="${q.id}" type="button" class="px-1.5 py-1 rounded-lg text-[9.5px] font-extrabold cursor-pointer ${q.hideRegText ? 'bg-rose-600/80 text-white' : 'bg-emerald-500/20 text-emerald-300'}" title="إخفاء أو إظهار بطاقة النص من اللائحة لهذا السؤال">${q.hideRegText ? '📜 النص: مخفي' : '📜 النص ✓'}</button>
+                  <button data-toggle-q-hidesrc="${q.id}" type="button" class="px-1.5 py-1 rounded-lg text-[9.5px] font-extrabold cursor-pointer ${q.hideSource ? 'bg-rose-600/80 text-white' : 'bg-amber-500/20 text-amber-300'}" title="إخفاء أو إظهار بطاقة المصدر (PDF) لهذا السؤال">${q.hideSource ? '🖼️ المصدر: مخفي' : '🖼️ المصدر ✓'}</button>
                   <button data-edit-q="${q.id}" type="button" class="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-400 text-[10px] font-extrabold cursor-pointer">${isEditing ? 'إغلاق' : 'تعديل'}</button>
                   <button data-toggle-q="${q.id}" type="button" class="px-2 py-1 rounded-lg bg-white/10 text-[10px] font-bold cursor-pointer">${q.hidden ? 'إظهار' : 'إخفاء'}</button>
                   <button data-del-q="${q.id}" type="button" class="px-2 py-1 rounded-lg bg-rose-600/80 text-white text-[10px] font-bold cursor-pointer">حذف</button>
@@ -5410,6 +5503,26 @@ function renderAdminPanel() {
           saveState(); syncHeaderAndBadges(); renderAdminPanel();
           showToast(target.hidden ? 'تم إخفاء السؤال من الاختبارات والبحث' : 'تم إظهار السؤال مرة أخرى ✓');
         }
+      });
+    });
+    body.querySelectorAll('[data-toggle-q-hidetext]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.toggleQHidetext);
+        const target = state.questions.find(x => x.id === id);
+        if (!target) return;
+        target.hideRegText = !target.hideRegText;
+        saveState(); renderCurrentView(); renderAdminPanel();
+        showToast(target.hideRegText ? 'تم إخفاء «النص من اللائحة» لهذا السؤال' : 'تم إظهار «النص من اللائحة» لهذا السؤال ✓');
+      });
+    });
+    body.querySelectorAll('[data-toggle-q-hidesrc]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.toggleQHidesrc);
+        const target = state.questions.find(x => x.id === id);
+        if (!target) return;
+        target.hideSource = !target.hideSource;
+        saveState(); renderCurrentView(); renderAdminPanel();
+        showToast(target.hideSource ? 'تم إخفاء «المصدر (PDF)» لهذا السؤال' : 'تم إظهار «المصدر (PDF)» لهذا السؤال ✓');
       });
     });
     body.querySelectorAll('[data-del-q]').forEach(btn => {
