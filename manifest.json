@@ -1,0 +1,26 @@
+{
+  "name": "موسوعة الموارد البشرية — شركة المقاولون العرب",
+  "short_name": "موسوعة HR",
+  "description": "موسوعة الموارد البشرية الشاملة وبنك الأسئلة (1000 سؤالاً) واللوائح والتعليمات — شركة المقاولون العرب",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#061812",
+  "theme_color": "#064E3B",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
