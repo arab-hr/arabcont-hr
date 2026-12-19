@@ -5801,11 +5801,19 @@ function openPublisherModal() {
   let allowExit = false;
   const exitModal = document.getElementById('exitConfirmModal');
 
+  let guardArmed = false;
   function pushExitSentinel() {
-    try { window.history.pushState({ hrAppGuard: true }, '', window.location.href); } catch (_) {}
+    try { window.history.pushState({ hrAppGuard: true, ts: Date.now() }, '', window.location.href); } catch (_) {}
+  }
+  function armGuardOnGesture() {
+    if (guardArmed) return;
+    guardArmed = true;
+    pushExitSentinel();
   }
 
   pushExitSentinel();
+  window.addEventListener('pointerdown', armGuardOnGesture, { once: true, passive: true });
+  window.addEventListener('keydown', armGuardOnGesture, { once: true, passive: true });
 
   window.addEventListener('popstate', () => {
     if (allowExit) return;
