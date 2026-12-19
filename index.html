@@ -543,7 +543,18 @@
       color: #7F1D1D !important;
       box-shadow: 0 3px 10px rgba(220, 38, 38, 0.12);
     }
-  </style>
+  
+  @keyframes redFlashPulse {
+    0%, 100% { color: #ef4444; background: rgba(239, 68, 68, 0.22); box-shadow: 0 0 12px rgba(239, 68, 68, 0.55); }
+    50% { color: #fca5a5; background: rgba(239, 68, 68, 0.06); box-shadow: 0 0 2px rgba(239, 68, 68, 0.15); }
+  }
+  .update-flash-red {
+    animation: redFlashPulse 0.95s ease-in-out infinite !important;
+    border-radius: 12px;
+  }
+  .update-flash-red svg { color: #ef4444 !important; }
+
+</style>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#064E3B" />
   <link rel="apple-touch-icon" href="icon-192.png" />
@@ -642,7 +653,9 @@
       </button>
 
       <!-- 6. تحديث -->
-      <button data-tab="update" class="nav-btn py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition relative cursor-pointer">
+      <button id="updateNavBtn" data-tab="update" class="nav-btn py-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition relative cursor-pointer">
+        <span id="updateOfflineBadge" title="لا يوجد اتصال بالإنترنت" class="hidden absolute top-1 right-1.5 text-[11px] leading-none">⚠️</span>
+        <span id="updateNewDot" title="يوجد تحديث جديد من المسئول" class="hidden absolute top-1 right-2 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-300/70 animate-ping"></span>
         <svg id="updateNavIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
         </svg>
@@ -4251,10 +4264,82 @@ async function pushToCloudSync() {
   }
 }
 
-async function pullFromCloudSync(isAdminTrigger) {
+function updateNavSyncIndicators() {
+  const btn = document.getElementById('updateNavBtn');
+  const offBadge = document.getElementById('updateOfflineBadge');
+  const newDot = document.getElementById('updateNewDot');
+  if (!btn) return;
+  const isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false) || Boolean(ui.cloudOffline);
+  if (offBadge) offBadge.classList.toggle('hidden', !isOffline);
+  const showRedFlash = !isOffline && Boolean(ui.hasPendingCloudUpdate);
+  btn.classList.toggle('update-flash-red', showRedFlash);
+  if (newDot) newDot.classList.toggle('hidden', !showRedFlash);
+}
+
+function computeCloudPayloadStamp(data) {
+  const p = (data && data.payload) || {};
+  const qLen = Array.isArray(p.questions) ? p.questions.length : 0;
+  const dLen = Array.isArray(p.archiveDocs) ? p.archiveDocs.length : 0;
+  const pLen = Array.isArray(p.procedures) ? p.procedures.length : 0;
+  const lastQ = qLen ? (p.questions[qLen - 1].id || '') : '';
+  const upd = String((data && data.updatedAt) || '').slice(0, 19);
+  return `${qLen}:${dLen}:${pLen}:${lastQ}:${upd}`;
+}
+
+async function checkCloudUpdateSilently() {
   const url = String(state.settings.appsScriptUrl || '').trim();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    ui.cloudOffline = true;
+    updateNavSyncIndicators();
+    return;
+  }
   if (!url || !url.startsWith('https://')) {
-    if (isAdminTrigger) {
+    ui.cloudOffline = false;
+    updateNavSyncIndicators();
+    return;
+  }
+  try {
+    const sep = url.includes('?') ? '&' : '?';
+    const res = await fetch(`${url}${sep}action=pull&t=${Date.now()}`);
+    const data = await res.json();
+    ui.cloudOffline = false;
+    if (data && data.ok && data.payload) {
+      const remoteStamp = computeCloudPayloadStamp(data);
+      const localStamp = state.settings.lastCloudStamp || '';
+      if (!localStamp) {
+        // First time syncing baseline: silently apply if remote has different counts or save baseline
+        const remoteQs = Array.isArray(data.payload.questions) ? data.payload.questions.length : 0;
+        const remoteDocs = Array.isArray(data.payload.archiveDocs) ? data.payload.archiveDocs.length : 0;
+        if (remoteQs !== state.questions.length || remoteDocs !== state.archiveDocs.length) {
+          ui.hasPendingCloudUpdate = true;
+        } else {
+          state.settings.lastCloudStamp = remoteStamp;
+          saveState();
+        }
+      } else if (remoteStamp !== localStamp) {
+        ui.hasPendingCloudUpdate = true;
+      } else {
+        ui.hasPendingCloudUpdate = false;
+      }
+    }
+  } catch (_) {
+    ui.cloudOffline = true;
+  }
+  updateNavSyncIndicators();
+}
+
+window.addEventListener('offline', () => { ui.cloudOffline = true; updateNavSyncIndicators(); });
+window.addEventListener('online', () => { ui.cloudOffline = false; updateNavSyncIndicators(); checkCloudUpdateSilently(); });
+
+async function pullFromCloudSync(isManualTrigger) {
+  const url = String(state.settings.appsScriptUrl || '').trim();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    ui.cloudOffline = true;
+    updateNavSyncIndicators();
+    return false;
+  }
+  if (!url || !url.startsWith('https://')) {
+    if (isManualTrigger) {
       showToast('يرجى إدخال رابط Apps Script أولاً ثم المحاولة', true);
     }
     return false;
@@ -4263,19 +4348,27 @@ async function pullFromCloudSync(isAdminTrigger) {
     const sep = url.includes('?') ? '&' : '?';
     const res = await fetch(`${url}${sep}action=pull&t=${Date.now()}`);
     const data = await res.json();
+    ui.cloudOffline = false;
     if (!data || !data.ok) {
-      showToast((data && data.error) ? data.error : 'تعذّر سحب التحديثات من السحابة', true);
+      updateNavSyncIndicators();
       return false;
     }
     if (data.empty || !data.payload) {
-      showToast('لا توجد تعديلات منشورة على السحابة بعد', true);
+      updateNavSyncIndicators();
       return false;
     }
+    state.settings.lastCloudStamp = computeCloudPayloadStamp(data);
+    ui.hasPendingCloudUpdate = false;
     applySyncPayload(data.payload);
-    showToast('تم تحديث الموسوعة وسحب أحدث التعديلات من السحابة ✓');
+    updateNavSyncIndicators();
+    if (isManualTrigger) {
+      showToast('تم تحديث الموسوعة وسحب أحدث التعديلات بنجاح ✓');
+    }
     return true;
-  } catch (err) {
-    showToast('تعذّر الاتصال بالخادم السحابي حالياً', true);
+  } catch (_) {
+    // Silent offline fallback: show yellow warning triangle on Update button instead of annoying error toast
+    ui.cloudOffline = true;
+    updateNavSyncIndicators();
     return false;
   }
 }
@@ -4448,7 +4541,7 @@ function renderUpdateTab(container) {
     const sp = document.getElementById('checkUpdSpin');
     sp.classList.add('animate-spin');
     if (state.settings.appsScriptUrl && state.settings.appsScriptUrl.startsWith('https://')) {
-      await pullFromCloudSync(false);
+      await pullFromCloudSync(true);
       sp.classList.remove('animate-spin');
       renderUpdateTab(container);
     } else {
@@ -5799,24 +5892,25 @@ function openPublisherModal() {
 
 (function setupExitConfirmationGuard() {
   let allowExit = false;
+  let guardDepth = 0;
   const exitModal = document.getElementById('exitConfirmModal');
 
-  let guardArmed = false;
-  function pushExitSentinel() {
-    try { window.history.pushState({ hrAppGuard: true, ts: Date.now() }, '', window.location.href); } catch (_) {}
-  }
-  function armGuardOnGesture() {
-    if (guardArmed) return;
-    guardArmed = true;
-    pushExitSentinel();
+  function ensureExitSentinel() {
+    try {
+      if (!window.history.state || !window.history.state.hrAppGuard) {
+        window.history.pushState({ hrAppGuard: true }, '', window.location.href);
+        guardDepth += 1;
+      }
+    } catch (_) {}
   }
 
-  pushExitSentinel();
-  window.addEventListener('pointerdown', armGuardOnGesture, { once: true, passive: true });
-  window.addEventListener('keydown', armGuardOnGesture, { once: true, passive: true });
+  ensureExitSentinel();
+  window.addEventListener('pointerdown', ensureExitSentinel, { once: true, passive: true });
+  window.addEventListener('keydown', ensureExitSentinel, { once: true, passive: true });
 
   window.addEventListener('popstate', () => {
     if (allowExit) return;
+    guardDepth = Math.max(0, guardDepth - 1);
 
     const modalIds = [
       'confirmModal', 'exitConfirmModal', 'publisherModal', 'mediaViewerModal',
@@ -5826,33 +5920,45 @@ function openPublisherModal() {
       const el = document.getElementById(id);
       if (el && !el.classList.contains('hidden')) {
         el.classList.add('hidden');
-        pushExitSentinel();
+        ensureExitSentinel();
         return;
       }
     }
 
+    // If inside a library section/procedures, go back to main library first
     if (ui.activeTab === 'search' && ui.activeLibrarySectionId) {
       ui.activeLibrarySectionId = null;
       ui.activeSubfolder = null;
       renderApp();
-      pushExitSentinel();
+      ensureExitSentinel();
       return;
     }
 
+    // If on any other tab (not home 'search'), navigate back to home tab smoothly instead of asking to exit
+    if (ui.activeTab !== 'search') {
+      ui.activeTab = 'search';
+      renderApp();
+      ensureExitSentinel();
+      return;
+    }
+
+    // Only show Exit Confirmation modal when user is on the main home screen and leaving the app!
     if (exitModal) {
       exitModal.classList.remove('hidden');
-      pushExitSentinel();
     }
   });
 
   document.getElementById('exitStayBtn').addEventListener('click', () => {
     exitModal.classList.add('hidden');
+    ensureExitSentinel();
   });
 
   document.getElementById('exitLeaveBtn').addEventListener('click', () => {
     allowExit = true;
     exitModal.classList.add('hidden');
-    window.history.go(-2);
+    try { window.close(); } catch (_) {}
+    const stepsBack = Math.max(1, guardDepth + 1);
+    window.history.go(-stepsBack);
   });
 
   window.addEventListener('beforeunload', (e) => {
@@ -5868,7 +5974,7 @@ function openPublisherModal() {
 
 applyTheme();
 renderApp();
-if (state.settings.appsScriptUrl && state.settings.appsScriptUrl.startsWith('https://')) { pullFromCloudSync(false).catch(() => {}); }
+updateNavSyncIndicators(); checkCloudUpdateSilently().catch(() => {}); setInterval(() => { checkCloudUpdateSilently().catch(() => {}); }, 180000);
 </script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("./sw.js").catch(()=>{});});}</script>
 </body>
