@@ -822,11 +822,14 @@
   <div id="adminPanelModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 modal-fade">
     <div class="w-full max-w-[520px] h-[90vh] glass-card flex flex-col overflow-hidden border border-amber-400/50 shadow-2xl">
       <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between bg-[#064E3B] text-white">
-        <div>
-          <h3 class="text-sm font-extrabold text-amber-300">⚙️ لوحة المسئول — إدارة الموسوعة</h3>
-          <p class="text-[10px] text-emerald-100">جميع التعديلات تُحفظ وتنعكس فوراً في التطبيق</p>
+        <div class="min-w-0">
+          <h3 class="text-sm font-extrabold text-amber-300 truncate">⚙️ لوحة المسئول — إدارة الموسوعة</h3>
+          <p class="text-[10px] text-emerald-100">اضغط «حفظ ونشر» بعد التعديل ليثبت في الشيت وعند الجميع</p>
         </div>
-        <button id="closeAdminPanelBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold cursor-pointer">إغلاق ✕</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="savePublishAdminBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shadow cursor-pointer">💾 حفظ ونشر</button>
+          <button id="closeAdminPanelBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold cursor-pointer">إغلاق ✕</button>
+        </div>
       </div>
 
       <div class="grid grid-cols-4 gap-1 p-2 border-b border-white/10 bg-black/20 text-[11px] font-bold">
@@ -2691,10 +2694,12 @@ function renderSearchTab(container) {
       return tokens.every(t => h.includes(t));
     };
 
-    const matchedProcs = state.procedures.filter(p => !p.hidden &&
+    const hideAllProcsFlag = Boolean(state.settings && state.settings.hideAllProcedures);
+    const hideAllDocsFlag = Boolean(state.settings && state.settings.hideAllDocs);
+    const matchedProcs = hideAllProcsFlag ? [] : state.procedures.filter(p => !p.hidden &&
       matchAll(`${p.title} ${p.category} ${p.keywords} ${p.ref} ${p.conditions.join(' ')} ${p.documents.join(' ')}`)
     );
-    const matchedDocs = state.archiveDocs.filter(d => matchAll(`${d.title} ${d.sub} ${d.summary || ''}`));
+    const matchedDocs = hideAllDocsFlag ? [] : state.archiveDocs.filter(d => !d.hidden && matchAll(`${d.title} ${d.sub} ${d.summary || ''}`));
     const matchedQs = state.questions.filter(q => !q.hidden && matchAll(`${q.q} ${q.answer} ${q.exp}`));
     const totalMatches = matchedProcs.length + matchedDocs.length + matchedQs.length;
 
@@ -2734,17 +2739,15 @@ function renderSearchTab(container) {
                   </div>
                   <div class="text-xs sm:text-sm font-extrabold text-[var(--text-main)] leading-snug">${escapeHtml(d.title)}</div>
                 </div>
-                ${(!d.hideRegText || !d.hideSource) ? `
-                <div class="grid ${(!d.hideRegText && !d.hideSource) ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
-                  ${!d.hideRegText ? `
-                  <button data-doc-text="${d.id}" type="button" class="py-2 px-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/45 text-emerald-400 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
-                    <span>📜</span><span>النص من اللائحة</span>
-                  </button>` : ''}
-                  ${!d.hideSource ? `
-                  <button data-doc-source="${d.id}" type="button" class="py-2 px-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-400 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
-                    <span>🖼️</span><span>المصدر (PDF/صورة)</span>
-                  </button>` : ''}
-                </div>` : ''}
+                ${(() => {
+                  const hT = Boolean(d.hideRegText || (state.settings && state.settings.hideAllDocsRegText));
+                  const hS = Boolean(d.hideSource || (state.settings && state.settings.hideAllDocsSource));
+                  if (hT && hS) return '';
+                  return `<div class="grid ${(!hT && !hS) ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
+                    ${!hT ? `<button data-doc-text="${d.id}" type="button" class="py-2 px-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/45 text-emerald-400 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"><span>📜</span><span>النص من اللائحة</span></button>` : ''}
+                    ${!hS ? `<button data-doc-source="${d.id}" type="button" class="py-2 px-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-400 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"><span>🖼️</span><span>المصدر (PDF/صورة)</span></button>` : ''}
+                  </div>`;
+                })()}
               </div>
             `).join('')}
           </div>
@@ -2773,7 +2776,7 @@ function renderSearchTab(container) {
       html += `</div>`;
     }
   } else if (ui.activeLibrarySectionId === 'all_procs') {
-    const visibleProcs = state.procedures.filter(p => !p.hidden);
+    const visibleProcs = (state.settings && state.settings.hideAllProcedures) ? [] : state.procedures.filter(p => !p.hidden);
     const cats = ['الكل', ...new Set(visibleProcs.map(p => p.category))];
     const filteredProcs = sortByLatestIssue(
       ui.procCategoryFilter === 'الكل'
@@ -2799,7 +2802,7 @@ function renderSearchTab(container) {
     `;
   } else if (ui.activeLibrarySectionId) {
     const sec = state.librarySections.find(s => s.id === ui.activeLibrarySectionId);
-    const allSecDocs = state.archiveDocs.filter(d => d.sectionId === ui.activeLibrarySectionId);
+    const allSecDocs = (state.settings && state.settings.hideAllDocs) ? [] : state.archiveDocs.filter(d => d.sectionId === ui.activeLibrarySectionId && !d.hidden);
     const subfolders = (sec && sec.subfolders && sec.subfolders.length)
       ? sec.subfolders
       : [...new Set(allSecDocs.map(d => d.sub))];
@@ -2836,23 +2839,25 @@ function renderSearchTab(container) {
                 </div>
                 <div class="text-xs sm:text-sm font-extrabold text-[var(--text-main)] leading-snug">${escapeHtml(d.title)}</div>
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <button data-doc-text="${d.id}" type="button" class="py-2 px-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/45 text-emerald-400 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
-                  <span>📜</span><span>النص من اللائحة</span>
-                </button>
-                <button data-doc-source="${d.id}" type="button" class="py-2 px-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-400 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
-                  <span>🖼️</span><span>المصدر (PDF/صورة)</span>
-                </button>
-              </div>
+              ${(() => {
+                const hT = Boolean(d.hideRegText || (state.settings && state.settings.hideAllDocsRegText));
+                const hS = Boolean(d.hideSource || (state.settings && state.settings.hideAllDocsSource));
+                if (hT && hS) return '';
+                return `<div class="grid ${(!hT && !hS) ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
+                  ${!hT ? `<button data-doc-text="${d.id}" type="button" class="py-2 px-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/45 text-emerald-400 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"><span>📜</span><span>النص من اللائحة</span></button>` : ''}
+                  ${!hS ? `<button data-doc-source="${d.id}" type="button" class="py-2 px-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-400 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"><span>🖼️</span><span>المصدر (PDF/صورة)</span></button>` : ''}
+                </div>`;
+              })()}
             </div>
           `;
           }).join('')}
       </div>
     `;
   } else {
-    const visibleSections = state.librarySections.filter(s => !s.hidden);
+    const visibleSections = (state.settings && state.settings.hideAllSections) ? [] : state.librarySections.filter(s => !s.hidden);
+    const showProcsBanner = !(state.settings && state.settings.hideAllProcedures) && state.procedures.some(p => !p.hidden);
     html += `
-      <button id="openAllProcsBtn" type="button"
+      ${showProcsBanner ? `<button id="openAllProcsBtn" type="button"
         class="w-full text-right gold-card p-4 mb-4 flex items-center justify-between gap-3 hover:brightness-105 active:scale-[0.99] transition cursor-pointer">
         <div class="flex items-center gap-3 min-w-0">
           <div class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/45 flex items-center justify-center shrink-0">
@@ -2866,14 +2871,14 @@ function renderSearchTab(container) {
           </div>
         </div>
         <span class="text-amber-400 font-extrabold text-lg shrink-0">❮</span>
-      </button>
+      </button>` : ''}
 
       <div class="flex items-end justify-between mb-3">
         <div>
           <h3 class="text-sm sm:text-[15px] font-extrabold text-[var(--text-main)]">أقسام المكتبة والأرشيف</h3>
           <div class="w-[44px] h-[3px] rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981] mt-1"></div>
         </div>
-        <span class="text-[11px] font-bold text-[var(--text-dim)]">${state.archiveDocs.length} مستند</span>
+        <span class="text-[11px] font-bold text-[var(--text-dim)]">${(state.settings && state.settings.hideAllDocs) ? 0 : state.archiveDocs.filter(d => !d.hidden).length} مستند</span>
       </div>
 
       ${(() => {
@@ -2883,7 +2888,7 @@ function renderSearchTab(container) {
       <div class="grid ${gridCols}">
         ${visibleSections.map(sec => {
           const isPortal = Boolean(sec.url || sec.portalKind);
-          const count = state.archiveDocs.filter(d => d.sectionId === sec.id).length;
+          const count = (state.settings && state.settings.hideAllDocs) ? 0 : state.archiveDocs.filter(d => d.sectionId === sec.id && !d.hidden).length;
           const badgeText = sec.portalKind === 'quiz'
             ? String(state.questions.filter(q => !q.hidden).length)
             : (sec.portalKind === 'publisher'
@@ -4273,6 +4278,13 @@ function applySyncPayload(payload) {
     const prevIcons = new Map((state.librarySections || []).map(x => [x.id, x.customIcon]));
     state.librarySections = payload.librarySections.map(s => (!s.customIcon && prevIcons.get(s.id)) ? Object.assign({}, s, { customIcon: prevIcons.get(s.id) }) : s);
   }
+  if (payload.sectionHiddenMap && typeof payload.sectionHiddenMap === 'object') {
+    state.librarySections = (state.librarySections || []).map(s =>
+      Object.prototype.hasOwnProperty.call(payload.sectionHiddenMap, s.id)
+        ? Object.assign({}, s, { hidden: !!payload.sectionHiddenMap[s.id] })
+        : s
+    );
+  }
   if (Array.isArray(payload.quizSections) && payload.quizSections.length > 0) {
     state.quizSections = payload.quizSections;
   }
@@ -4350,10 +4362,13 @@ function computeCloudPayloadStamp(data) {
   const pLen = Array.isArray(p.procedures) ? p.procedures.length : 0;
   const lastQ = qLen ? (p.questions[qLen - 1].id || '') : '';
   const upd = String((data && data.updatedAt) || '').slice(0, 19);
-  const hAllT = (p.settings && p.settings.hideAllQuizRegText) ? 1 : 0;
-  const hAllS = (p.settings && p.settings.hideAllQuizSource) ? 1 : 0;
-  const hCnt = Array.isArray(p.questions) ? p.questions.reduce((acc, x) => acc + (x.hideRegText ? 1 : 0) + (x.hideSource ? 2 : 0), 0) : 0;
-  return `${qLen}:${dLen}:${pLen}:${lastQ}:${upd}`;
+  const st = p.settings || {};
+  const masters = [st.hideAllQuizRegText, st.hideAllQuizSource, st.hideAllDocsRegText, st.hideAllDocsSource, st.hideAllDocs, st.hideAllProcedures, st.hideAllSections].map(v => v ? '1' : '0').join('');
+  const hQ = Array.isArray(p.questions) ? p.questions.reduce((acc, x) => acc + (x.hideRegText ? 1 : 0) + (x.hideSource ? 2 : 0), 0) : 0;
+  const hD = Array.isArray(p.archiveDocs) ? p.archiveDocs.reduce((acc, x) => acc + (x.hideRegText ? 1 : 0) + (x.hideSource ? 2 : 0) + (x.hidden ? 4 : 0), 0) : 0;
+  const hP = Array.isArray(p.procedures) ? p.procedures.reduce((acc, x) => acc + (x.hidden ? 1 : 0), 0) : 0;
+  const hS = p.sectionHiddenMap ? Object.keys(p.sectionHiddenMap).sort().map(k => p.sectionHiddenMap[k] ? '1' : '0').join('') : '';
+  return `${qLen}:${dLen}:${pLen}:${lastQ}:${upd}:${masters}:${hQ}:${hD}:${hP}:${hS}`;
 }
 
 async function checkCloudUpdateSilently() {
@@ -4572,7 +4587,7 @@ function renderUpdateTab(container) {
       <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-2xl">🔄</div>
       <h2 class="text-base font-extrabold text-[var(--text-main)]">تحديث قاعدة بيانات الموسوعة</h2>
       <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
-        الإصدار 2.32 • ديسمبر 2026
+        الإصدار 2.33 • ديسمبر 2026
       </div>
       <p class="text-xs text-[var(--text-muted)] leading-relaxed">
         يتم سحب أحدث اللوائح والتعليمات التنظيمية والأسئلة مباشرةً من الخادم الرسمي للموسوعة.
@@ -4766,6 +4781,19 @@ adminPassEl.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') verifyAdminCredentials(false);
 });
 
+document.getElementById('savePublishAdminBtn').addEventListener('click', async () => {
+  saveState();
+  const btn = document.getElementById('savePublishAdminBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الحفظ...'; }
+  const ok = await pushToCloudSync();
+  if (btn) { btn.disabled = false; btn.textContent = '💾 حفظ ونشر'; }
+  if (ok) {
+    ui.hasPendingCloudUpdate = false;
+    updateNavSyncIndicators();
+    showToast('تم حفظ ونشر تعديلاتك على الشيت وللجميع بنجاح ✓');
+    renderApp();
+  }
+});
 document.getElementById('closeAdminPanelBtn').addEventListener('click', () => {
   clearTimeout(adminIdleTimer);
   document.getElementById('adminPanelModal').classList.add('hidden');
