@@ -1385,6 +1385,19 @@ DEFAULT_QUESTIONS.push(...[{"id": 981, "sectionId": 6, "type": "mcq", "q": "طب
    ============================================================================ */
 
 const STORAGE_KEY = 'hr_encyclopedia_v2_19_960_state';
+const CLOUD_STAMP_KEY = 'hr_enc_last_cloud_stamp_v2';
+function getSavedCloudStamp() {
+  try {
+    const dedicated = localStorage.getItem(CLOUD_STAMP_KEY);
+    if (dedicated) return dedicated;
+  } catch (_) {}
+  return (state && state.settings && state.settings.lastCloudStamp) || '';
+}
+function setSavedCloudStamp(stamp) {
+  const s = String(stamp || '');
+  if (state && state.settings) state.settings.lastCloudStamp = s;
+  try { localStorage.setItem(CLOUD_STAMP_KEY, s); } catch (_) {}
+}
 
 function loadState() {
   try {
@@ -4245,6 +4258,8 @@ function buildSyncPayload() {
   delete safeSettings.adminAuthHash;
   delete safeSettings.adminAuthSalt;
   delete safeSettings.serverToken;
+  delete safeSettings.lastCloudStamp;
+  delete safeSettings.lastCloudSync;
   return {
     schemaVersion: '2.21',
     exportedAt: new Date().toISOString(),
@@ -4304,13 +4319,15 @@ function applySyncPayload(payload) {
     const keepAuthSalt = state.settings.adminAuthSalt;
     const keepServerToken = state.settings.serverToken;
     const keepScriptUrl = state.settings.appsScriptUrl;
+    const keepLastCloudStamp = getSavedCloudStamp();
     state.settings = {
       ...state.settings,
       ...payload.settings,
       adminAuthHash: keepAuthHash,
       adminAuthSalt: keepAuthSalt,
       serverToken: keepServerToken,
-      appsScriptUrl: payload.settings.appsScriptUrl || keepScriptUrl
+      appsScriptUrl: payload.settings.appsScriptUrl || keepScriptUrl,
+      lastCloudStamp: keepLastCloudStamp
     };
   }
   state.settings.lastCloudSync = new Date().toLocaleString('ar-EG');
@@ -4343,7 +4360,10 @@ async function pushToCloudSync() {
       return false;
     }
     state.settings.lastCloudSync = new Date().toLocaleString('ar-EG');
+    setSavedCloudStamp(computeCloudPayloadStamp({ payload: buildSyncPayload() }));
+    ui.hasPendingCloudUpdate = false;
     saveState();
+    updateNavSyncIndicators();
     showToast('تم رفع ونشر كافة التعديلات للسحابة بنجاح ✓');
     return true;
   } catch (err) {
@@ -4377,20 +4397,52 @@ function updateNavSyncIndicators() {
   }
 }
 
+function fnv1aHash_(str) {
+  let h = 0x811c9dc5;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
 function computeCloudPayloadStamp(data) {
   const p = (data && data.payload) || {};
-  const qLen = Array.isArray(p.questions) ? p.questions.length : 0;
-  const dLen = Array.isArray(p.archiveDocs) ? p.archiveDocs.length : 0;
-  const pLen = Array.isArray(p.procedures) ? p.procedures.length : 0;
-  const lastQ = qLen ? (p.questions[qLen - 1].id || '') : '';
-  const upd = String((data && data.updatedAt) || '').slice(0, 19);
+  const qs = Array.isArray(p.questions) ? p.questions : [];
+  const ds = Array.isArray(p.archiveDocs) ? p.archiveDocs : [];
+  const ps = Array.isArray(p.procedures) ? p.procedures : [];
   const st = p.settings || {};
-  const masters = [st.hideAllQuizRegText, st.hideAllQuizSource, st.hideAllDocsRegText, st.hideAllDocsSource, st.hideAllDocs, st.hideAllProcedures, st.hideAllSections].map(v => v ? '1' : '0').join('');
-  const hQ = Array.isArray(p.questions) ? p.questions.reduce((acc, x) => acc + (x.hideRegText ? 1 : 0) + (x.hideSource ? 2 : 0), 0) : 0;
-  const hD = Array.isArray(p.archiveDocs) ? p.archiveDocs.reduce((acc, x) => acc + (x.hideRegText ? 1 : 0) + (x.hideSource ? 2 : 0) + (x.hidden ? 4 : 0), 0) : 0;
-  const hP = Array.isArray(p.procedures) ? p.procedures.reduce((acc, x) => acc + (x.hidden ? 1 : 0), 0) : 0;
-  const hS = p.sectionHiddenMap ? Object.keys(p.sectionHiddenMap).sort().map(k => p.sectionHiddenMap[k] ? '1' : '0').join('') : '';
-  return `${qLen}:${dLen}:${pLen}:${lastQ}:${upd}:${masters}:${hQ}:${hD}:${hP}:${hS}`;
+
+  // Deterministic content hash (never depends on volatile updatedAt timestamps)
+  let qSig = '';
+  for (let i = 0; i < qs.length; i++) {
+    const q = qs[i] || {};
+    qSig += `${q.id}|${q.sectionId}|${q.type}|${q.q || ''}|${Array.isArray(q.options) ? q.options.join('~') : ''}|${q.answer || ''}|${q.exp || ''}|${q.regText || ''}|${q.refMediaUrl || ''}|${q.hideRegText ? 1 : 0}${q.hideSource ? 1 : 0}${q.hidden ? 1 : 0}\n`;
+  }
+  let dSig = '';
+  for (let i = 0; i < ds.length; i++) {
+    const d = ds[i] || {};
+    dSig += `${d.id}|${d.sectionId}|${d.sub || ''}|${d.type || ''}|${d.title || ''}|${d.issueDate || ''}|${d.isOldVersion ? 1 : 0}|${d.mediaUrl || ''}|${d.regText || d.summary || ''}|${d.hideRegText ? 1 : 0}${d.hideSource ? 1 : 0}${d.hidden ? 1 : 0}\n`;
+  }
+  let pSig = '';
+  for (let i = 0; i < ps.length; i++) {
+    const pr = ps[i] || {};
+    pSig += `${pr.id}|${pr.category || ''}|${pr.title || ''}|${pr.ref || ''}|${(pr.conditions || []).join('~')}|${(pr.documents || []).join('~')}|${(pr.steps || []).join('~')}|${pr.mediaUrl || ''}|${pr.hidden ? 1 : 0}\n`;
+  }
+  let sSig = '';
+  if (p.sectionHiddenMap && typeof p.sectionHiddenMap === 'object') {
+    sSig = Object.keys(p.sectionHiddenMap).sort().map(k => `${k}:${p.sectionHiddenMap[k] ? 1 : 0}`).join(',');
+  } else if (Array.isArray(p.librarySections)) {
+    sSig = p.librarySections.map(s => `${s.id}:${s.hidden ? 1 : 0}`).sort().join(',');
+  }
+  const masters = [
+    st.hideAllQuizRegText, st.hideAllQuizSource,
+    st.hideAllDocsRegText, st.hideAllDocsSource, st.hideAllDocs,
+    st.hideAllProcedures, st.hideAllSections
+  ].map(v => v ? '1' : '0').join('');
+
+  return `v237:${qs.length}:${ds.length}:${ps.length}:${masters}:${fnv1aHash_(qSig)}:${fnv1aHash_(dSig)}:${fnv1aHash_(pSig)}:${fnv1aHash_(sSig)}`;
 }
 
 async function checkCloudUpdateSilently() {
@@ -4412,16 +4464,17 @@ async function checkCloudUpdateSilently() {
     ui.cloudOffline = false;
     if (data && data.ok && data.payload) {
       const remoteStamp = computeCloudPayloadStamp(data);
-      const localStamp = state.settings.lastCloudStamp || '';
-      if (!localStamp) {
-        // First time syncing baseline: silently apply if remote has different counts or save baseline
+      const localStamp = getSavedCloudStamp();
+      if (!localStamp || !localStamp.startsWith('v237:')) {
+        // First time on v2.37: establish clean baseline if counts match, otherwise flag update
         const remoteQs = Array.isArray(data.payload.questions) ? data.payload.questions.length : 0;
         const remoteDocs = Array.isArray(data.payload.archiveDocs) ? data.payload.archiveDocs.length : 0;
         if (remoteQs !== state.questions.length || remoteDocs !== state.archiveDocs.length) {
           ui.hasPendingCloudUpdate = true;
         } else {
-          state.settings.lastCloudStamp = remoteStamp;
+          setSavedCloudStamp(remoteStamp);
           saveState();
+          ui.hasPendingCloudUpdate = false;
         }
       } else if (remoteStamp !== localStamp) {
         ui.hasPendingCloudUpdate = true;
@@ -4464,13 +4517,15 @@ async function pullFromCloudSync(isManualTrigger) {
       updateNavSyncIndicators();
       return false;
     }
-    state.settings.lastCloudStamp = computeCloudPayloadStamp(data);
+    const syncedStamp = computeCloudPayloadStamp(data);
+    setSavedCloudStamp(syncedStamp);
     ui.hasPendingCloudUpdate = false;
     try {
       applySyncPayload(data.payload);
     } catch (renderErr) {
       console.error('applySyncPayload UI error:', renderErr);
     }
+    setSavedCloudStamp(syncedStamp);
     updateNavSyncIndicators();
     if (isManualTrigger) {
       showToast('تم تحديث الموسوعة وسحب أحدث التعديلات بنجاح ✓');
@@ -4613,7 +4668,7 @@ function renderUpdateTab(container) {
       <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-2xl">🔄</div>
       <h2 class="text-base font-extrabold text-[var(--text-main)]">تحديث قاعدة بيانات الموسوعة</h2>
       <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
-        الإصدار 2.36 • ديسمبر 2026
+        الإصدار 2.37 • ديسمبر 2026
       </div>
       <p class="text-xs text-[var(--text-muted)] leading-relaxed">
         يتم سحب أحدث اللوائح والتعليمات التنظيمية والأسئلة مباشرةً من الخادم الرسمي للموسوعة.
