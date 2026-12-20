@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arabcont-hr-v2.35';
+const CACHE_NAME = 'arabcont-hr-v2.36';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
