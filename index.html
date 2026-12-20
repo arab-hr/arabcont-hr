@@ -4306,7 +4306,7 @@ function applySyncPayload(payload) {
   }
   state.settings.lastCloudSync = new Date().toLocaleString('ar-EG');
   saveState();
-  applyHeaderSettings();
+  syncHeaderAndBadges();
   renderApp();
   return true;
 }
@@ -4347,12 +4347,25 @@ function updateNavSyncIndicators() {
   const btn = document.getElementById('updateNavBtn');
   const offBadge = document.getElementById('updateOfflineBadge');
   const newDot = document.getElementById('updateNewDot');
-  if (!btn) return;
   const isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false) || Boolean(ui.cloudOffline);
-  if (offBadge) offBadge.classList.toggle('hidden', !isOffline);
   const showRedFlash = !isOffline && Boolean(ui.hasPendingCloudUpdate);
-  btn.classList.toggle('update-flash-red', showRedFlash);
-  if (newDot) newDot.classList.toggle('hidden', !showRedFlash);
+  if (btn) {
+    if (offBadge) offBadge.classList.toggle('hidden', !isOffline);
+    btn.classList.toggle('update-flash-red', showRedFlash);
+    if (newDot) newDot.classList.toggle('hidden', !showRedFlash);
+  }
+  const bigBtn = document.getElementById('checkUpdatesBtn');
+  const bigLbl = document.getElementById('checkUpdLabel');
+  const bigSpin = document.getElementById('checkUpdSpin');
+  if (bigBtn) {
+    bigBtn.classList.toggle('update-flash-red', showRedFlash);
+    bigBtn.classList.toggle('from-rose-600', showRedFlash);
+    bigBtn.classList.toggle('to-red-600', showRedFlash);
+    bigBtn.classList.toggle('from-emerald-600', !showRedFlash);
+    bigBtn.classList.toggle('to-teal-600', !showRedFlash);
+    if (bigLbl) bigLbl.textContent = showRedFlash ? 'اضغط هنا للتحديث' : 'تم التحديث';
+    if (bigSpin && !bigSpin.classList.contains('animate-spin')) bigSpin.textContent = showRedFlash ? '🔄' : '✅';
+  }
 }
 
 function computeCloudPayloadStamp(data) {
@@ -4444,7 +4457,11 @@ async function pullFromCloudSync(isManualTrigger) {
     }
     state.settings.lastCloudStamp = computeCloudPayloadStamp(data);
     ui.hasPendingCloudUpdate = false;
-    applySyncPayload(data.payload);
+    try {
+      applySyncPayload(data.payload);
+    } catch (renderErr) {
+      console.error('applySyncPayload UI error:', renderErr);
+    }
     updateNavSyncIndicators();
     if (isManualTrigger) {
       showToast('تم تحديث الموسوعة وسحب أحدث التعديلات بنجاح ✓');
@@ -4587,7 +4604,7 @@ function renderUpdateTab(container) {
       <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-2xl">🔄</div>
       <h2 class="text-base font-extrabold text-[var(--text-main)]">تحديث قاعدة بيانات الموسوعة</h2>
       <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
-        الإصدار 2.33 • ديسمبر 2026
+        الإصدار 2.34 • ديسمبر 2026
       </div>
       <p class="text-xs text-[var(--text-muted)] leading-relaxed">
         يتم سحب أحدث اللوائح والتعليمات التنظيمية والأسئلة مباشرةً من الخادم الرسمي للموسوعة.
@@ -4616,9 +4633,9 @@ function renderUpdateTab(container) {
     ` : ''}
 
     <button id="checkUpdatesBtn" type="button"
-      class="w-full py-3 rounded-2xl bg-gradient-to-l from-emerald-600 to-teal-600 hover:brightness-110 text-white font-extrabold text-sm shadow-lg flex items-center justify-center gap-2 transition cursor-pointer">
-      <span id="checkUpdSpin">🔄</span>
-      <span>${state.settings.appsScriptUrl ? 'سحب أحدث التحديثات من السحابة الآن' : 'فحص التحديثات الآن'}</span>
+      class="w-full py-3.5 rounded-2xl ${ui.hasPendingCloudUpdate ? 'bg-gradient-to-l from-rose-600 to-red-600 update-flash-red border border-rose-300/60' : 'bg-gradient-to-l from-emerald-600 to-teal-600'} hover:brightness-110 text-white font-extrabold text-sm shadow-lg flex items-center justify-center gap-2 transition cursor-pointer">
+      <span id="checkUpdSpin">${ui.hasPendingCloudUpdate ? '🔄' : '✅'}</span>
+      <span id="checkUpdLabel">${ui.hasPendingCloudUpdate ? 'اضغط هنا للتحديث' : 'تم التحديث'}</span>
     </button>
   `;
 
@@ -5434,7 +5451,7 @@ function renderAdminPanel() {
         if (!parsed.length) return showToast('يرجى لصق سؤال واحد على الأقل بصيغة واضحة', true);
         state.questions.push(...parsed);
         saveState();
-        applyHeaderSettings();
+        syncHeaderAndBadges();
         renderAdminPanel();
         showToast(`تمت إضافة ${parsed.length} سؤال للتطبيق بنجاح ✓`);
         if (state.settings.appsScriptUrl && state.settings.appsScriptUrl.startsWith('https://')) {
