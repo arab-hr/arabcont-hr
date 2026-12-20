@@ -1386,7 +1386,7 @@ DEFAULT_QUESTIONS.push(...[{"id": 981, "sectionId": 6, "type": "mcq", "q": "طب
 
 const STORAGE_KEY = 'hr_encyclopedia_v2_19_960_state';
 const CLOUD_STAMP_KEY = 'hr_enc_last_cloud_stamp_v2';
-const APP_BUILD_VERSION = '2.40';
+const APP_BUILD_VERSION = '2.41';
 function getSavedCloudStamp() {
   try {
     const dedicated = localStorage.getItem(CLOUD_STAMP_KEY);
@@ -4443,7 +4443,20 @@ function computeCloudPayloadStamp(data) {
     st.hideAllProcedures, st.hideAllSections
   ].map(v => v ? '1' : '0').join('');
 
-  return `v237:${qs.length}:${ds.length}:${ps.length}:${masters}:${fnv1aHash_(qSig)}:${fnv1aHash_(dSig)}:${fnv1aHash_(pSig)}:${fnv1aHash_(sSig)}`;
+  const uiSig = [
+    st.headerLine1 || '',
+    st.headerLine2 || '',
+    st.headerAuthor || '',
+    st.version || '',
+    st.showQuickChips === false ? '0' : '1',
+    Array.isArray(st.quickChips) ? st.quickChips.join('~') : '',
+    st.customLogo ? String(st.customLogo).length : '0',
+    st.appIcon ? String(st.appIcon).length : '0',
+    st.publisher ? `${st.publisher.url || ''}|${st.publisher.directOpenMode ? 1 : 0}` : '',
+    st.waTemplate ? JSON.stringify(st.waTemplate) : ''
+  ].join('|');
+
+  return `v241:${qs.length}:${ds.length}:${ps.length}:${masters}:${fnv1aHash_(qSig)}:${fnv1aHash_(dSig)}:${fnv1aHash_(pSig)}:${fnv1aHash_(sSig)}:${fnv1aHash_(uiSig)}`;
 }
 
 async function checkAppShellUpdate() {
@@ -4510,7 +4523,7 @@ async function checkCloudUpdateSilently() {
     if (data && data.ok && data.payload) {
       const remoteStamp = computeCloudPayloadStamp(data);
       const localStamp = getSavedCloudStamp();
-      if (!localStamp || !localStamp.startsWith('v237:')) {
+      if (!localStamp || !localStamp.startsWith('v241:')) {
         // First time on v2.37: establish clean baseline if counts match, otherwise flag update
         const remoteQs = Array.isArray(data.payload.questions) ? data.payload.questions.length : 0;
         const remoteDocs = Array.isArray(data.payload.archiveDocs) ? data.payload.archiveDocs.length : 0;
@@ -4716,7 +4729,7 @@ function renderUpdateTab(container) {
       <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-2xl">🔄</div>
       <h2 class="text-base font-extrabold text-[var(--text-main)]">تحديث قاعدة بيانات الموسوعة</h2>
       <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
-        الإصدار 2.40 • ديسمبر 2026
+        الإصدار 2.41 • ديسمبر 2026
       </div>
       <p class="text-xs text-[var(--text-muted)] leading-relaxed">
         يتم سحب أحدث اللوائح والتعليمات التنظيمية والأسئلة مباشرةً من الخادم الرسمي للموسوعة.
@@ -5951,13 +5964,18 @@ function renderAdminPanel() {
       if (pubSec) pubSec.url = state.settings.publisher.url;
       saveState(); showToast('تم حفظ إعدادات «الناشر الإلكتروني» بنجاح ✓');
     });
-    document.getElementById('saveAdmSettingsBtn').addEventListener('click', () => {
+    document.getElementById('saveAdmSettingsBtn').addEventListener('click', async () => {
       state.settings.headerLine1 = document.getElementById('admHeaderLine1').value.trim() || DEFAULT_SETTINGS.headerLine1;
       state.settings.headerLine2 = document.getElementById('admHeaderLine2').value.trim() || DEFAULT_SETTINGS.headerLine2;
       state.settings.headerAuthor = document.getElementById('admHeaderAuthor').value.trim();
       state.settings.version = document.getElementById('admVersion').value.trim() || DEFAULT_SETTINGS.version;
       state.settings.quickChips = document.getElementById('admChips').value.split(/[،,]/).map(s => s.trim()).filter(Boolean);
-      saveState(); syncHeaderAndBadges(); showToast('تم تحديث الشريط العلوي والإعدادات فوراً ✓');
+      saveState(); syncHeaderAndBadges(); renderApp();
+      if (state.settings.appsScriptUrl && state.settings.appsScriptUrl.startsWith('https://')) {
+        await pushToCloudSync();
+      } else {
+        showToast('تم تحديث الشريط العلوي والإعدادات فوراً ✓');
+      }
     });
     document.getElementById('saveCloudBtn').addEventListener('click', () => {
       state.settings.appsScriptUrl = document.getElementById('admScriptUrl').value.trim();
