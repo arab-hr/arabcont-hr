@@ -1037,10 +1037,9 @@ const DEFAULT_SETTINGS = {
   serverToken: '',
   publisher: {
     url: 'https://www.arabcont.com/Publisher',
-    username: 'acpub',
-    password: 'pub#ac23',
     directOpenMode: true,
-    maskedExternalCopy: true
+    maskedExternalCopy: true,
+    pubAuthV: 2
   },
   waTemplate: {
     greeting: '🌿 السلام عليكم ورحمة الله وبركاته 🌿',
@@ -1153,6 +1152,38 @@ function ensureHashedAdminCredentials(settingsObj) {
   settingsObj.adminUserHintHash = HARDENED_DEFAULT_U_HINT;
   settingsObj.adminAuthV = 2;
   delete settingsObj.secretToken;
+}
+
+const HARDENED_PUB_SALT = 'ac_pub_1d6e17184246a06122e56010488b0581';
+const HARDENED_PUB_HASH = 'daa336a50dc8105bf91a305b7662e28b3cb98376118fb1104e0ab088b9b61bc3';
+const HARDENED_PUB_U_HINT = 'f22bfa203e825d47430577e38a0ffa8132d801bc31e16366a9c6e05dd7fd5ad9';
+
+function derivePubHash(username, password, salt) {
+  let h = sha256Hex(`${salt}|AC_HR_PUB_AUTH_V2|${username.trim()}|${password.trim()}`);
+  for (let i = 0; i < 2000; i++) {
+    h = sha256Hex(`${h}|${salt}|${i}`);
+  }
+  return h;
+}
+
+function derivePubUserHintHash(username, salt) {
+  return sha256Hex(`${salt}|AC_HR_PUB_U_HINT|${username.trim()}`);
+}
+
+function ensureHashedPublisherCredentials(settingsObj) {
+  if (!settingsObj.publisher) settingsObj.publisher = { ...DEFAULT_SETTINGS.publisher };
+  const pub = settingsObj.publisher;
+  if (pub.pubAuthSalt && pub.pubAuthHash && pub.pubAuthV === 2) {
+    delete pub.username;
+    delete pub.password;
+    return;
+  }
+  pub.pubAuthSalt = HARDENED_PUB_SALT;
+  pub.pubAuthHash = HARDENED_PUB_HASH;
+  pub.pubUserHintHash = HARDENED_PUB_U_HINT;
+  pub.pubAuthV = 2;
+  delete pub.username;
+  delete pub.password;
 }
 
 const LOCKOUT_KEY = 'hr_encyclopedia_v2_sec_lock_v2';
@@ -1386,7 +1417,7 @@ DEFAULT_QUESTIONS.push(...[{"id": 981, "sectionId": 6, "type": "mcq", "q": "طب
 
 const STORAGE_KEY = 'hr_encyclopedia_v2_19_960_state';
 const CLOUD_STAMP_KEY = 'hr_enc_last_cloud_stamp_v2';
-const APP_BUILD_VERSION = '2.41';
+const APP_BUILD_VERSION = '2.42';
 function getSavedCloudStamp() {
   try {
     const dedicated = localStorage.getItem(CLOUD_STAMP_KEY);
@@ -1415,7 +1446,7 @@ function loadState() {
           show: { ...DEFAULT_SETTINGS.waTemplate.show, ...((p.settings && p.settings.waTemplate && p.settings.waTemplate.show) || {}) }
         }
       };
-      ensureHashedAdminCredentials(mergedSettings);
+      ensureHashedAdminCredentials(mergedSettings); ensureHashedPublisherCredentials(mergedSettings);
       return {
         theme: p.theme || 'dark',
         fontScale: p.fontScale || 100,
@@ -1444,7 +1475,7 @@ function loadState() {
     console.error('State load error:', err);
   }
   const freshSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-  ensureHashedAdminCredentials(freshSettings);
+  ensureHashedAdminCredentials(freshSettings); ensureHashedPublisherCredentials(freshSettings);
   return {
     theme: 'dark',
     fontScale: 100,
@@ -4729,7 +4760,7 @@ function renderUpdateTab(container) {
       <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-2xl">🔄</div>
       <h2 class="text-base font-extrabold text-[var(--text-main)]">تحديث قاعدة بيانات الموسوعة</h2>
       <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
-        الإصدار 2.41 • ديسمبر 2026
+        الإصدار 2.42 • ديسمبر 2026
       </div>
       <p class="text-xs text-[var(--text-muted)] leading-relaxed">
         يتم سحب أحدث اللوائح والتعليمات التنظيمية والأسئلة مباشرةً من الخادم الرسمي للموسوعة.
@@ -5786,12 +5817,12 @@ function renderAdminPanel() {
       <div class="glass-card p-3.5 space-y-2.5 border-emerald-500/35">
         <div class="flex items-center justify-between">
           <div class="text-xs font-extrabold text-amber-400">🌐 إدارة «الناشر الإلكتروني»</div>
-          <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[9px] font-extrabold">محفوظ بالبرنامج</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[9px] font-extrabold">مشفّر SHA-256 🔐</span>
         </div>
         <input id="admPubUrl" type="url" value="${escapeHtml((state.settings.publisher && state.settings.publisher.url) || DEFAULT_SETTINGS.publisher.url)}" placeholder="رابط الناشر الإلكتروني" class="w-full px-3 py-2 rounded-xl border border-white/15 text-xs font-bold" style="background: var(--input-bg); color: var(--text-main);" />
         <div class="grid grid-cols-2 gap-2">
-          <input id="admPubUser" type="text" autocomplete="off" value="${escapeHtml((state.settings.publisher && state.settings.publisher.username) || 'acpub')}" placeholder="اسم المستخدم" class="w-full px-2.5 py-2 rounded-xl border border-white/15 text-xs font-bold" style="background: var(--input-bg); color: var(--text-main);" />
-          <input id="admPubPass" type="text" autocomplete="off" value="${escapeHtml((state.settings.publisher && state.settings.publisher.password) || 'pub#ac23')}" placeholder="الرقم السري" class="w-full px-2.5 py-2 rounded-xl border border-white/15 text-xs font-bold" style="background: var(--input-bg); color: var(--text-main);" />
+          <input id="admPubUser" type="text" autocomplete="off" value="" placeholder="اسم مستخدم جديد (اختياري)" class="w-full px-2.5 py-2 rounded-xl border border-white/15 text-xs font-bold" style="background: var(--input-bg); color: var(--text-main);" />
+          <input id="admPubPass" type="password" autocomplete="off" value="" placeholder="رقم سري جديد (اختياري)" class="w-full px-2.5 py-2 rounded-xl border border-white/15 text-xs font-bold" style="background: var(--input-bg); color: var(--text-main);" />
         </div>
         <div class="flex items-center justify-between gap-2 pt-1">
           <span class="text-[11px] font-bold text-[var(--text-main)] leading-snug">⚡ فتح موقع الناشر الخارجي مباشرةً بضغطة واحدة (بدون أزرار النسخ)</span>
@@ -5954,15 +5985,29 @@ function renderAdminPanel() {
       saveState(); showToast('تم حفظ إعدادات رسالة واتساب بنجاح ✓');
     });
     document.getElementById('saveAdmPubBtn').addEventListener('click', () => {
-      state.settings.publisher = {
-        ...(state.settings.publisher || DEFAULT_SETTINGS.publisher),
-        url: document.getElementById('admPubUrl').value.trim() || DEFAULT_SETTINGS.publisher.url,
-        username: document.getElementById('admPubUser').value.trim() || 'acpub',
-        password: document.getElementById('admPubPass').value.trim() || 'pub#ac23'
+      ensureHashedPublisherCredentials(state.settings);
+      const nextPub = {
+        ...state.settings.publisher,
+        url: document.getElementById('admPubUrl').value.trim() || DEFAULT_SETTINGS.publisher.url
       };
+      const newU = document.getElementById('admPubUser').value.trim();
+      const newP = document.getElementById('admPubPass').value.trim();
+      if (newU || newP) {
+        if (!newU || !newP) return showToast('يرجى إدخال اسم المستخدم والرقم السري الجديد معاً', true);
+        const newSalt = generateCryptoSalt();
+        nextPub.pubAuthSalt = newSalt;
+        nextPub.pubAuthHash = derivePubHash(newU, newP, newSalt);
+        nextPub.pubUserHintHash = derivePubUserHintHash(newU, newSalt);
+        nextPub.pubAuthV = 2;
+      }
+      delete nextPub.username;
+      delete nextPub.password;
+      state.settings.publisher = nextPub;
       const pubSec = state.librarySections.find(s => s.id === 'sec_publisher');
       if (pubSec) pubSec.url = state.settings.publisher.url;
-      saveState(); showToast('تم حفظ إعدادات «الناشر الإلكتروني» بنجاح ✓');
+      document.getElementById('admPubUser').value = '';
+      document.getElementById('admPubPass').value = '';
+      saveState(); showToast('تم تشفير وحفظ إعدادات «الناشر الإلكتروني» بنجاح 🔐');
     });
     document.getElementById('saveAdmSettingsBtn').addEventListener('click', async () => {
       state.settings.headerLine1 = document.getElementById('admHeaderLine1').value.trim() || DEFAULT_SETTINGS.headerLine1;
@@ -6100,12 +6145,13 @@ function renderAdminPanel() {
    ============================================================================ */
 
 function openPublisherModal() {
-  const pub = state.settings.publisher || DEFAULT_SETTINGS.publisher;
+  ensureHashedPublisherCredentials(state.settings);
+  const pub = state.settings.publisher;
   const uInp = document.getElementById('pubUserInput');
   const pInp = document.getElementById('pubPassInput');
   const maskHint = document.getElementById('pubMaskHint');
-  uInp.value = pub.username || 'acpub';
-  pInp.value = pub.password || 'pub#ac23';
+  uInp.value = '';
+  pInp.value = '';
   pInp.type = 'password';
   document.getElementById('pubTogglePassBtn').textContent = '👁️ إظهار';
   if (pub.maskedExternalCopy) maskHint.classList.remove('hidden');
@@ -6121,11 +6167,14 @@ function openPublisherModal() {
 
   document.getElementById('closePublisherModalBtn').addEventListener('click', () => {
     autoTriggered = false;
+    uInp.value = '';
+    pInp.value = '';
     document.getElementById('publisherModal').classList.add('hidden');
   });
 
   document.getElementById('pubDirectOpenBtn').addEventListener('click', () => {
-    const pub = state.settings.publisher || DEFAULT_SETTINGS.publisher;
+    ensureHashedPublisherCredentials(state.settings);
+    const pub = state.settings.publisher;
     window.open(pub.url || 'https://www.arabcont.com/Publisher', '_blank', 'noopener,noreferrer');
     showToast('تم فتح موقع الناشر الإلكتروني ↗');
   });
@@ -6137,54 +6186,69 @@ function openPublisherModal() {
   });
 
   document.getElementById('pubCopyUserBtn').addEventListener('click', () => {
-    const pub = state.settings.publisher || DEFAULT_SETTINGS.publisher;
+    ensureHashedPublisherCredentials(state.settings);
+    const pub = state.settings.publisher;
     if (pub.maskedExternalCopy) {
       copyTextToClipboard('******');
       showToast('تم نسخ الرمز المحمي (******) فقط للحافظة 🛡️');
-    } else {
-      copyTextToClipboard(uInp.value.trim() || pub.username || 'acpub');
+    } else if (uInp.value.trim()) {
+      copyTextToClipboard(uInp.value.trim());
     }
   });
 
   document.getElementById('pubCopyPassBtn').addEventListener('click', () => {
-    const pub = state.settings.publisher || DEFAULT_SETTINGS.publisher;
+    ensureHashedPublisherCredentials(state.settings);
+    const pub = state.settings.publisher;
     if (pub.maskedExternalCopy) {
       copyTextToClipboard('******');
       showToast('تم نسخ الرمز المحمي (******) فقط للحافظة 🛡️');
-    } else {
-      copyTextToClipboard(pInp.value.trim() || pub.password || 'pub#ac23');
+    } else if (pInp.value.trim()) {
+      copyTextToClipboard(pInp.value.trim());
     }
   });
 
   document.getElementById('pubSaveCredsBtn').addEventListener('click', () => {
+    const nu = uInp.value.trim();
+    const np = pInp.value.trim();
+    if (!nu || !np) return showToast('يرجى إدخال اسم المستخدم والرقم السري أولاً', true);
+    ensureHashedPublisherCredentials(state.settings);
+    const newSalt = generateCryptoSalt();
     state.settings.publisher = {
-      ...(state.settings.publisher || DEFAULT_SETTINGS.publisher),
-      username: uInp.value.trim() || 'acpub',
-      password: pInp.value.trim() || 'pub#ac23'
+      ...state.settings.publisher,
+      pubAuthSalt: newSalt,
+      pubAuthHash: derivePubHash(nu, np, newSalt),
+      pubUserHintHash: derivePubUserHintHash(nu, newSalt),
+      pubAuthV: 2
     };
+    delete state.settings.publisher.username;
+    delete state.settings.publisher.password;
     saveState();
-    showToast('تم حفظ بيانات الناشر الإلكتروني داخل البرنامج ✓');
+    showToast('تم تشفير وحفظ بيانات الناشر الإلكتروني بنجاح 🔐');
   });
 
-  // Auto-advance from acpub -> password field
+  // Auto-advance to password field using hashed username hint
   uInp.addEventListener('input', () => {
-    const pub = state.settings.publisher || DEFAULT_SETTINGS.publisher;
-    const expectedU = (pub.username || 'acpub').trim();
-    if (uInp.value.trim() === expectedU && expectedU.length > 0) {
+    ensureHashedPublisherCredentials(state.settings);
+    const pub = state.settings.publisher;
+    const uVal = uInp.value.trim();
+    if (uVal.length > 0 && constantTimeEqual(derivePubUserHintHash(uVal, pub.pubAuthSalt), pub.pubUserHintHash)) {
       pInp.focus();
       pInp.select();
     }
   });
 
-  // Auto-open on matching password (pub#ac23)
+  // Auto-open on matching hashed publisher credentials (SHA-256 + Salt + 2000 iterations)
   pInp.addEventListener('input', () => {
-    const pub = state.settings.publisher || DEFAULT_SETTINGS.publisher;
-    const expectedU = (pub.username || 'acpub').trim();
-    const expectedP = (pub.password || 'pub#ac23').trim();
-    if (!autoTriggered && uInp.value.trim() === expectedU && pInp.value.trim() === expectedP && expectedP.length > 0) {
+    if (autoTriggered) return;
+    ensureHashedPublisherCredentials(state.settings);
+    const pub = state.settings.publisher;
+    const uVal = uInp.value.trim();
+    const pVal = pInp.value.trim();
+    if (!uVal || !pVal) return;
+    if (constantTimeEqual(derivePubHash(uVal, pVal, pub.pubAuthSalt), pub.pubAuthHash)) {
       autoTriggered = true;
-      state.settings.publisher = { ...pub, username: expectedU, password: expectedP };
-      saveState();
+      uInp.value = '';
+      pInp.value = '';
       document.getElementById('publisherModal').classList.add('hidden');
       window.open(pub.url || 'https://www.arabcont.com/Publisher', '_blank', 'noopener,noreferrer');
       showToast('تم التحقق والدخول التلقائي لموقع الناشر الإلكتروني ✓');
