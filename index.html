@@ -1854,7 +1854,22 @@ DEFAULT_QUESTIONS.push(...[{"id": 981, "sectionId": 6, "type": "mcq", "q": "طب
 
 const STORAGE_KEY = 'hr_encyclopedia_v2_19_960_state';
 const CLOUD_STAMP_KEY = 'hr_enc_last_cloud_stamp_v2';
-const APP_BUILD_VERSION = '2.43';
+const APP_BUILD_VERSION = '2.44';
+const CLOUD_PING_KEY = 'hr_enc_last_ping_stamp_v2';
+function getSavedPingStamp() {
+  try { return localStorage.getItem(CLOUD_PING_KEY) || ''; } catch (_) { return ''; }
+}
+function setSavedPingStamp(s) {
+  try { localStorage.setItem(CLOUD_PING_KEY, String(s || '')); } catch (_) {}
+}
+function isUserBusyForAutoSync() {
+  try {
+    if (ui && ui.quizActive && !ui.quizFinished) return true;
+    const adm = document.getElementById('adminPanelModal');
+    if (adm && !adm.classList.contains('hidden')) return true;
+  } catch (_) {}
+  return false;
+}
 function getSavedCloudStamp() {
   try {
     const dedicated = localStorage.getItem(CLOUD_STAMP_KEY);
@@ -4977,7 +4992,12 @@ async function forceReloadNewAppVersion() {
   }, 800);
 }
 
-async function checkCloudUpdateSilently() {
+let _autoSyncInFlight = false;
+let _lastShellCheckAt = 0;
+
+async function checkCloudUpdateSilently(forceCheck) {
+  if (_autoSyncInFlight) return;
+  if (!forceCheck && typeof document !== 'undefined' && document.hidden) return;
   const url = String(state.settings.appsScriptUrl || '').trim();
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     ui.cloudOffline = true;
@@ -4989,44 +5009,85 @@ async function checkCloudUpdateSilently() {
     updateNavSyncIndicators();
     return;
   }
+  _autoSyncInFlight = true;
   try {
     const sep = url.includes('?') ? '&' : '?';
-    const res = await fetch(`${url}${sep}action=pull&t=${Date.now()}`);
+    const res = await fetch(`${url}${sep}action=ping&t=${Date.now()}`);
     const data = await res.json();
     ui.cloudOffline = false;
-    if (data && data.ok && data.payload) {
-      const remoteStamp = computeCloudPayloadStamp(data);
-      const localStamp = getSavedCloudStamp();
-      if (!localStamp || !localStamp.startsWith('v241:')) {
-        // First time on v2.37: establish clean baseline if counts match, otherwise flag update
-        const remoteQs = Array.isArray(data.payload.questions) ? data.payload.questions.length : 0;
-        const remoteDocs = Array.isArray(data.payload.archiveDocs) ? data.payload.archiveDocs.length : 0;
-        if (remoteQs !== state.questions.length || remoteDocs !== state.archiveDocs.length) {
-          ui.hasPendingCloudUpdate = true;
-        } else {
-          setSavedCloudStamp(remoteStamp);
-          saveState();
-          ui.hasPendingCloudUpdate = false;
+
+    if (data && data.ok) {
+      let hasChange = false;
+      if (data.pingStamp) {
+        const localPing = getSavedPingStamp();
+        if (!localPing) {
+          // Establish baseline on first v2.44 ping, or pull if counts differ
+          const parts = String(data.pingStamp).split(':');
+          const remoteQCount = Number(parts[1] || 0);
+          if (remoteQCount && remoteQCount !== state.questions.length) {
+            hasChange = true;
+          } else {
+            setSavedPingStamp(data.pingStamp);
+          }
+        } else if (data.pingStamp !== localPing) {
+          hasChange = true;
         }
-      } else if (remoteStamp !== localStamp) {
-        ui.hasPendingCloudUpdate = true;
+      } else if (data.payload) {
+        // Fallback if Apps Script hasn't been updated to v2.44 ping yet
+        const remoteStamp = computeCloudPayloadStamp(data);
+        const localStamp = getSavedCloudStamp();
+        if (!localStamp || !localStamp.startsWith('v241:')) {
+          const remoteQs = Array.isArray(data.payload.questions) ? data.payload.questions.length : 0;
+          if (remoteQs !== state.questions.length) hasChange = true;
+          else { setSavedCloudStamp(remoteStamp); saveState(); }
+        } else if (remoteStamp !== localStamp) {
+          hasChange = true;
+        }
+      }
+
+      if (hasChange) {
+        if (isUserBusyForAutoSync()) {
+          // Do not interrupt active quiz or Admin panel; flag for immediate auto-sync once free
+          ui.hasPendingCloudUpdate = true;
+          ui.deferredAutoPull = true;
+        } else {
+          ui.deferredAutoPull = false;
+          const pulled = await pullFromCloudSync(false, true);
+          if (pulled) {
+            showToast('تم تحديث البيانات تلقائياً بأحدث التعديلات ✓');
+          }
+        }
+      } else if (ui.deferredAutoPull && !isUserBusyForAutoSync()) {
+        ui.deferredAutoPull = false;
+        await pullFromCloudSync(false, true);
       } else {
         ui.hasPendingCloudUpdate = false;
       }
     }
   } catch (_) {
     ui.cloudOffline = true;
+  } finally {
+    _autoSyncInFlight = false;
   }
-  if (!ui.cloudOffline) {
+
+  // Check GitHub app shell version every 3 minutes (lightweight)
+  const now = Date.now();
+  if (!ui.cloudOffline && (forceCheck || (now - _lastShellCheckAt > 180000))) {
+    _lastShellCheckAt = now;
     await checkAppShellUpdate();
   }
   updateNavSyncIndicators();
 }
 
 window.addEventListener('offline', () => { ui.cloudOffline = true; updateNavSyncIndicators(); });
-window.addEventListener('online', () => { ui.cloudOffline = false; updateNavSyncIndicators(); checkCloudUpdateSilently(); });
+window.addEventListener('online', () => { ui.cloudOffline = false; updateNavSyncIndicators(); checkCloudUpdateSilently(true); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && navigator.onLine !== false) {
+    checkCloudUpdateSilently(false).catch(() => {});
+  }
+});
 
-async function pullFromCloudSync(isManualTrigger) {
+async function pullFromCloudSync(isManualTrigger, isAutoSilent) {
   const url = String(state.settings.appsScriptUrl || '').trim();
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     ui.cloudOffline = true;
@@ -5054,20 +5115,22 @@ async function pullFromCloudSync(isManualTrigger) {
     }
     const syncedStamp = computeCloudPayloadStamp(data);
     setSavedCloudStamp(syncedStamp);
+    if (data.pingStamp) setSavedPingStamp(data.pingStamp);
     ui.hasPendingCloudUpdate = false;
+    ui.deferredAutoPull = false;
     try {
       applySyncPayload(data.payload);
     } catch (renderErr) {
       console.error('applySyncPayload UI error:', renderErr);
     }
     setSavedCloudStamp(syncedStamp);
+    if (data.pingStamp) setSavedPingStamp(data.pingStamp);
     updateNavSyncIndicators();
     if (isManualTrigger) {
       showToast('تم تحديث الموسوعة وسحب أحدث التعديلات بنجاح ✓');
     }
     return true;
   } catch (_) {
-    // Silent offline fallback: show yellow warning triangle on Update button instead of annoying error toast
     ui.cloudOffline = true;
     updateNavSyncIndicators();
     return false;
@@ -5203,7 +5266,7 @@ function renderUpdateTab(container) {
       <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-2xl">🔄</div>
       <h2 class="text-base font-extrabold text-[var(--text-main)]">تحديث قاعدة بيانات الموسوعة</h2>
       <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
-        الإصدار 2.43 • ديسمبر 2026
+        الإصدار 2.44 • ديسمبر 2026
       </div>
       <p class="text-xs text-[var(--text-muted)] leading-relaxed">
         يتم سحب أحدث اللوائح والتعليمات التنظيمية والأسئلة مباشرةً من الخادم الرسمي للموسوعة.
@@ -6788,7 +6851,7 @@ function openPublisherModal() {
 
 applyTheme();
 renderApp();
-updateNavSyncIndicators(); checkCloudUpdateSilently().catch(() => {}); setInterval(() => { checkCloudUpdateSilently().catch(() => {}); }, 180000);
+updateNavSyncIndicators(); checkCloudUpdateSilently(true).catch(() => {}); setInterval(() => { checkCloudUpdateSilently(false).catch(() => {}); }, 30000);
 </script>
 
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});}</script>
